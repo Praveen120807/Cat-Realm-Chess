@@ -1,617 +1,676 @@
 /**
- * High-Craft 3D Cat Army Miniatures for Three.js
- * Focused on expressive cat anatomy, distinct silhouettes, calico/tuxedo markings,
- * and rich role gear (King, Dragon Cat, Shield Tank Cat, Charging Lancer Cat, Warhorse, Soldier Cat).
+ * Heroic High-Detail 3D Cat Army Miniatures for Three.js
+ * Features procedural fur/steel textures, multi-layered armor, visored helms,
+ * rearing warhorse, dragon wings with glowing membranes, and ornate faction gear.
  */
-window.createCatPieceMesh = function createCatPieceMesh(code) {
-  const color = code[0]; // 'w' or 'b'
-  const type = code[1];  // 'K', 'Q', 'R', 'B', 'N', 'P'
-  const isWhite = color === "w";
+(() => {
+  const texCache = {};
 
-  const group = new THREE.Group();
-  group.userData = { code, color, type };
+  function getFurTexture(isWhite) {
+    const key = `fur_${isWhite}`;
+    if (texCache[key]) return texCache[key];
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext("2d");
 
-  // Stylized Cat Fur & Gear Materials (White + Cyan vs Black + Crimson Red)
-  const furMat = new THREE.MeshStandardMaterial({
-    color: isWhite ? 0xf2f6fa : 0x1e1d24,
-    roughness: 0.58,
-    metalness: 0.03
-  });
-  const bellyMat = new THREE.MeshStandardMaterial({
-    color: isWhite ? 0xffffff : 0x32303b,
-    roughness: 0.6
-  });
-  const patchMat = new THREE.MeshStandardMaterial({
-    color: isWhite ? 0x18b6d9 : 0x9e0e26, // Cyan markings for White; deep crimson markings for Black
-    roughness: 0.55
-  });
-  const earInnerMat = new THREE.MeshStandardMaterial({
-    color: isWhite ? 0x7ae7ff : 0xd92647,
-    roughness: 0.5
-  });
-  const eyeMat = new THREE.MeshStandardMaterial({
-    color: isWhite ? 0x00d8ff : 0xff1e42,
-    emissive: isWhite ? 0x004a59 : 0x520512,
-    roughness: 0.12
-  });
-  const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0c0c0e });
-  const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const armorMat = new THREE.MeshStandardMaterial({
-    color: isWhite ? 0xdbe7f0 : 0x2a2b33,
-    roughness: 0.28,
-    metalness: 0.72
-  });
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: isWhite ? 0x00c2e8 : 0xdc143c,
-    emissive: isWhite ? 0x002b36 : 0x33030d,
-    roughness: 0.24,
-    metalness: 0.68
-  });
-  const cloakMat = new THREE.MeshStandardMaterial({
-    color: isWhite ? 0x0891b2 : 0xa80f28,
-    roughness: 0.65
-  });
-  const woodMat = new THREE.MeshStandardMaterial({
-    color: isWhite ? 0x0e7490 : 0x4a121b,
-    roughness: 0.75
-  });
-  const baseMat = new THREE.MeshStandardMaterial({
-    color: isWhite ? 0xe2eef5 : 0x141318,
-    roughness: 0.4,
-    metalness: 0.18
-  });
-  const darkMat = new THREE.MeshStandardMaterial({
-    color: 0x111014,
-    roughness: 0.55
-  });
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    if (isWhite) {
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.6, "#edf3f8");
+      grad.addColorStop(1, "#cfdbe6");
+    } else {
+      grad.addColorStop(0, "#413e4f");
+      grad.addColorStop(0.6, "#2b2936");
+      grad.addColorStop(1, "#1a1822");
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
 
-  // Pedestal Base
-  function addBase(radius = 0.36) {
-    const pts = [
-      new THREE.Vector2(0, 0),
-      new THREE.Vector2(radius, 0),
-      new THREE.Vector2(radius, 0.035),
-      new THREE.Vector2(radius * 0.9, 0.07),
-      new THREE.Vector2(radius * 0.93, 0.095),
-      new THREE.Vector2(0, 0.095)
-    ];
-    const base = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), baseMat);
-    base.castShadow = true;
-    base.receiveShadow = true;
-    group.add(base);
-
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.9, 0.016, 10, 28), goldMat);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.095;
-    group.add(rim);
-  }
-
-  // Organic Sitting Cat Body (haunches + chest tuft + front legs + paws)
-  function addCatBody(scale = 1, yStart = 0.09, torsoMat = furMat, target = group) {
-    const bodyGrp = new THREE.Group();
-    bodyGrp.position.y = yStart;
-    bodyGrp.scale.setScalar(scale);
-
-    // Plump pear torso
-    const pts = [
-      new THREE.Vector2(0, 0),
-      new THREE.Vector2(0.24, 0),
-      new THREE.Vector2(0.27, 0.14),
-      new THREE.Vector2(0.22, 0.32),
-      new THREE.Vector2(0.16, 0.46),
-      new THREE.Vector2(0, 0.48)
-    ];
-    const torso = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), torsoMat);
-    torso.castShadow = true;
-    torso.receiveShadow = true;
-    bodyGrp.add(torso);
-
-    // Soft Belly / Chest Tuft
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), bellyMat);
-    belly.scale.set(0.9, 1.35, 0.75);
-    belly.position.set(0, 0.22, 0.11);
-    bodyGrp.add(belly);
-
-    // Side Haunches (gives unmistakable sitting-cat silhouette!)
-    [-1, 1].forEach((side) => {
-      const haunch = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), torsoMat);
-      haunch.scale.set(0.85, 1.15, 1.15);
-      haunch.position.set(side * 0.16, 0.13, -0.02);
-      haunch.castShadow = true;
-      bodyGrp.add(haunch);
-
-      // Front Leg + Paw
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.24, 12), torsoMat);
-      leg.position.set(side * 0.1, 0.14, 0.19);
-      leg.rotation.x = 0.12;
-      leg.castShadow = true;
-      bodyGrp.add(leg);
-
-      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), bellyMat);
-      paw.scale.set(1.0, 0.68, 1.35);
-      paw.position.set(side * 0.1, 0.035, 0.23);
-      paw.castShadow = true;
-      bodyGrp.add(paw);
-    });
-
-    target.add(bodyGrp);
-    return bodyGrp;
-  }
-
-  // Expressive Stylized Cat Head (cheeks, big eyes with pupils & catchlights, cat ears, whiskers)
-  function addCatHead(y, scale = 1, target = group, options = {}) {
-    const headGrp = new THREE.Group();
-    headGrp.position.y = y;
-    headGrp.scale.setScalar(scale);
-
-    // Main cranium
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 24, 20), furMat);
-    head.scale.set(1.14, 0.92, 1.0);
-    head.castShadow = true;
-    headGrp.add(head);
-
-    // Calico / Tabby Ear Patch on one side for extra charm
-    if (options.patch !== false) {
-      const patch = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), patchMat);
-      patch.position.set(0.11, 0.08, 0.09);
-      patch.scale.set(0.9, 0.8, 0.7);
-      headGrp.add(patch);
+    ctx.strokeStyle = isWhite ? "rgba(175, 195, 215, 0.28)" : "rgba(95, 90, 118, 0.28)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 200; i++) {
+      const x = (i * 47) % 256;
+      const y = (i * 83) % 256;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (i % 3 - 1) * 2, y + 10);
+      ctx.stroke();
     }
 
-    // Fluffy Cheek Tufts & Muzzle Pads
-    [-1, 1].forEach((side) => {
-      const cheekTuft = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.11, 8), furMat);
-      cheekTuft.position.set(side * 0.21, -0.04, 0.02);
-      cheekTuft.rotation.z = -side * 1.35;
-      headGrp.add(cheekTuft);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    texCache[key] = tex;
+    return tex;
+  }
 
-      const muzzlePad = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), bellyMat);
-      muzzlePad.position.set(side * 0.055, -0.05, 0.175);
-      muzzlePad.scale.set(1.05, 0.85, 0.75);
-      headGrp.add(muzzlePad);
+  function getArmorTexture(isWhite) {
+    const key = `armor_${isWhite}`;
+    if (texCache[key]) return texCache[key];
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext("2d");
+
+    const grad = ctx.createLinearGradient(0, 0, 256, 256);
+    if (isWhite) {
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.5, "#dce6f0");
+      grad.addColorStop(1, "#b4c5d6");
+    } else {
+      grad.addColorStop(0, "#7c8296");
+      grad.addColorStop(0.5, "#525668");
+      grad.addColorStop(1, "#333642");
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    ctx.strokeStyle = isWhite ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.14)";
+    ctx.lineWidth = 1;
+    for (let y = 0; y < 256; y += 4) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(256, y);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    texCache[key] = tex;
+    return tex;
+  }
+
+  window.createCatPieceMesh = function createCatPieceMesh(code) {
+    const color = code[0]; // 'w' or 'b'
+    const type = code[1];  // 'K', 'Q', 'R', 'B', 'N', 'P'
+    const isWhite = color === "w";
+
+    const group = new THREE.Group();
+    group.userData = { code, color, type };
+
+    const furTex = getFurTexture(isWhite);
+    const armorTex = getArmorTexture(isWhite);
+
+    const furMat = new THREE.MeshStandardMaterial({
+      map: furTex,
+      roughness: 0.55,
+      metalness: 0.04
+    });
+    const bellyMat = new THREE.MeshStandardMaterial({
+      color: isWhite ? 0xf8fafc : 0x3f3c4d,
+      roughness: 0.55
+    });
+    const patchMat = new THREE.MeshStandardMaterial({
+      color: isWhite ? 0x0284c7 : 0x880a1e,
+      roughness: 0.5
+    });
+    const earInnerMat = new THREE.MeshStandardMaterial({
+      color: isWhite ? 0x38bdf8 : 0xc81e3d,
+      roughness: 0.48
+    });
+    const eyeMat = new THREE.MeshStandardMaterial({
+      color: isWhite ? 0x00d8ff : 0xff1e3c,
+      emissive: isWhite ? 0x003344 : 0x44040e,
+      roughness: 0.1
+    });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x09090b });
+    const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const armorMat = new THREE.MeshStandardMaterial({
+      map: armorTex,
+      roughness: 0.32,
+      metalness: 0.45
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: isWhite ? 0x06b6d4 : 0xb80c24,
+      emissive: isWhite ? 0x001c24 : 0x240207,
+      roughness: 0.28,
+      metalness: 0.35
+    });
+    const trimGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xd99b26,
+      roughness: 0.28,
+      metalness: 0.55
+    });
+    const cloakMat = new THREE.MeshStandardMaterial({
+      color: isWhite ? 0x0369a1 : 0x8f0b20,
+      roughness: 0.6
+    });
+    const leatherMat = new THREE.MeshStandardMaterial({
+      color: isWhite ? 0x1e3a4c : 0x241216,
+      roughness: 0.65
+    });
+    const baseMat = new THREE.MeshStandardMaterial({
+      color: isWhite ? 0xcbd8e3 : 0x16151c,
+      roughness: 0.42,
+      metalness: 0.22
+    });
+    const darkMat = new THREE.MeshStandardMaterial({
+      color: 0x121116,
+      roughness: 0.5
     });
 
-    // Cute Triangle Nose
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), earInnerMat);
-    nose.scale.set(1.2, 0.8, 0.8);
-    nose.position.set(0, -0.015, 0.225);
-    headGrp.add(nose);
+    function addBase(radius = 0.38) {
+      const pts = [
+        new THREE.Vector2(0, 0),
+        new THREE.Vector2(radius, 0),
+        new THREE.Vector2(radius, 0.035),
+        new THREE.Vector2(radius * 0.92, 0.068),
+        new THREE.Vector2(radius * 0.96, 0.098),
+        new THREE.Vector2(radius * 0.88, 0.115),
+        new THREE.Vector2(0, 0.115)
+      ];
+      const base = new THREE.Mesh(new THREE.LatheGeometry(pts, 36), baseMat);
+      base.castShadow = true;
+      base.receiveShadow = true;
+      group.add(base);
 
-    // Ears + Inner Pink + Big Expressive Eyes + Pupils + Catchlights
-    [-1, 1].forEach((side) => {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.18, 14), furMat);
-      ear.position.set(side * 0.14, 0.175, 0.01);
-      ear.rotation.z = -side * 0.32;
-      ear.castShadow = true;
-      headGrp.add(ear);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.92, 0.022, 12, 36), goldMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.1;
+      group.add(rim);
+    }
 
-      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.046, 0.11, 12), earInnerMat);
-      inner.position.set(side * 0.14, 0.165, 0.038);
-      inner.rotation.z = -side * 0.32;
-      headGrp.add(inner);
+    function addSuitedBody(scale = 1, yStart = 0.1, suitMat = cloakMat, plateMat = armorMat, target = group) {
+      const bodyGrp = new THREE.Group();
+      bodyGrp.position.y = yStart;
+      bodyGrp.scale.setScalar(scale);
 
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 12), eyeMat);
-      eye.scale.set(0.95, 1.15, 0.65);
-      eye.position.set(side * 0.09, 0.03, 0.182);
-      headGrp.add(eye);
+      const pts = [
+        new THREE.Vector2(0, 0),
+        new THREE.Vector2(0.24, 0),
+        new THREE.Vector2(0.26, 0.14),
+        new THREE.Vector2(0.21, 0.32),
+        new THREE.Vector2(0.16, 0.46),
+        new THREE.Vector2(0, 0.48)
+      ];
+      const torso = new THREE.Mesh(new THREE.LatheGeometry(pts, 32), suitMat);
+      torso.castShadow = true;
+      torso.receiveShadow = true;
+      bodyGrp.add(torso);
 
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), pupilMat);
-      pupil.scale.set(0.65, 1.1, 0.5);
-      pupil.position.set(side * 0.09, 0.03, 0.205);
-      headGrp.add(pupil);
+      const chest = new THREE.Mesh(new THREE.SphereGeometry(0.198, 24, 18), plateMat);
+      chest.scale.set(0.96, 1.12, 0.74);
+      chest.position.set(0, 0.3, 0.075);
+      chest.castShadow = true;
+      bodyGrp.add(chest);
 
-      const shine1 = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), shineMat);
-      shine1.position.set(side * 0.09 - 0.014, 0.048, 0.214);
-      headGrp.add(shine1);
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.238, 0.065, 28), leatherMat);
+      belt.position.y = 0.2;
+      bodyGrp.add(belt);
 
-      const shine2 = new THREE.Mesh(new THREE.SphereGeometry(0.007, 6, 6), shineMat);
-      shine2.position.set(side * 0.09 + 0.012, 0.015, 0.214);
-      headGrp.add(shine2);
-    });
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.072, 0.045), trimGoldMat);
+      buckle.position.set(0, 0.2, 0.228);
+      bodyGrp.add(buckle);
 
-    // Forehead Tabby Stripes
-    [-0.034, 0, 0.034].forEach((sx, idx) => {
-      const stripe = new THREE.Mesh(
-        new THREE.BoxGeometry(0.013, idx === 1 ? 0.062 : 0.045, 0.02),
-        patchMat
-      );
-      stripe.position.set(sx, 0.118, 0.165);
-      stripe.rotation.x = -0.35;
-      headGrp.add(stripe);
-    });
-
-    // Whiskers
-    if (options.whiskers !== false) {
       [-1, 1].forEach((side) => {
-        [-0.025, -0.055].forEach((wy, idx) => {
-          const w = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.14, 4), darkMat);
-          w.rotation.z = Math.PI / 2 - side * (idx === 0 ? 0.08 : -0.1);
-          w.position.set(side * 0.165, wy, 0.165);
-          headGrp.add(w);
+        const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 14), plateMat);
+        pauldron.scale.set(1.12, 0.86, 1.02);
+        pauldron.position.set(side * 0.185, 0.4, 0.02);
+        pauldron.castShadow = true;
+        bodyGrp.add(pauldron);
+
+        const pauldronTrim = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.014, 8, 18), trimGoldMat);
+        pauldronTrim.position.set(side * 0.185, 0.38, 0.02);
+        pauldronTrim.rotation.x = Math.PI / 2;
+        bodyGrp.add(pauldronTrim);
+
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.046, 0.22, 16), suitMat);
+        leg.position.set(side * 0.105, 0.14, 0.19);
+        leg.rotation.x = 0.14;
+        leg.castShadow = true;
+        bodyGrp.add(leg);
+
+        const paw = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), bellyMat);
+        paw.scale.set(1.0, 0.68, 1.35);
+        paw.position.set(side * 0.105, 0.035, 0.23);
+        paw.castShadow = true;
+        bodyGrp.add(paw);
+      });
+
+      target.add(bodyGrp);
+      return bodyGrp;
+    }
+
+    function addCatHead(y, scale = 1, target = group, options = {}) {
+      const headGrp = new THREE.Group();
+      headGrp.position.y = y;
+      headGrp.scale.setScalar(scale);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 32, 26), furMat);
+      head.scale.set(1.14, 0.92, 1.0);
+      head.castShadow = true;
+      headGrp.add(head);
+
+      [-1, 1].forEach((side) => {
+        const cheekTuft = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.105, 12), furMat);
+        cheekTuft.position.set(side * 0.21, -0.04, 0.02);
+        cheekTuft.rotation.z = -side * 1.35;
+        headGrp.add(cheekTuft);
+
+        const muzzlePad = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 12), bellyMat);
+        muzzlePad.position.set(side * 0.055, -0.05, 0.175);
+        muzzlePad.scale.set(1.05, 0.85, 0.75);
+        headGrp.add(muzzlePad);
+      });
+
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 12), earInnerMat);
+      nose.scale.set(1.2, 0.8, 0.8);
+      nose.position.set(0, -0.015, 0.225);
+      headGrp.add(nose);
+
+      [-1, 1].forEach((side) => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.18, 18), furMat);
+        ear.position.set(side * 0.14, 0.175, 0.01);
+        ear.rotation.z = -side * 0.32;
+        ear.castShadow = true;
+        headGrp.add(ear);
+
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.046, 0.11, 14), earInnerMat);
+        inner.position.set(side * 0.14, 0.165, 0.038);
+        inner.rotation.z = -side * 0.32;
+        headGrp.add(inner);
+
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 14), eyeMat);
+        eye.scale.set(0.95, 1.15, 0.65);
+        eye.position.set(side * 0.09, 0.03, 0.182);
+        headGrp.add(eye);
+
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.023, 12, 12), pupilMat);
+        pupil.scale.set(0.65, 1.1, 0.5);
+        pupil.position.set(side * 0.09, 0.03, 0.205);
+        headGrp.add(pupil);
+
+        const shine1 = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), shineMat);
+        shine1.position.set(side * 0.09 - 0.014, 0.048, 0.215);
+        headGrp.add(shine1);
+      });
+
+      if (options.whiskers !== false) {
+        [-1, 1].forEach((side) => {
+          [-0.025, -0.055].forEach((wy, idx) => {
+            const w = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.14, 6), darkMat);
+            w.rotation.z = Math.PI / 2 - side * (idx === 0 ? 0.08 : -0.1);
+            w.position.set(side * 0.165, wy, 0.165);
+            headGrp.add(w);
+          });
         });
+      }
+
+      target.add(headGrp);
+      return headGrp;
+    }
+
+    function addTail(y = 0.18, scale = 1, mat = furMat, target = group) {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, y, -0.18 * scale),
+        new THREE.Vector3(0.08 * scale, y + 0.1 * scale, -0.34 * scale),
+        new THREE.Vector3(0.04 * scale, y + 0.28 * scale, -0.3 * scale),
+        new THREE.Vector3(-0.04 * scale, y + 0.35 * scale, -0.2 * scale)
+      ]);
+      const tail = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.038 * scale, 12, false), mat);
+      tail.castShadow = true;
+      target.add(tail);
+    }
+
+    function createDragonWing(side) {
+      const wingGrp = new THREE.Group();
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      shape.quadraticCurveTo(0.24, 0.38, 0.54, 0.44);
+      shape.quadraticCurveTo(0.38, 0.2, 0.48, 0.08);
+      shape.quadraticCurveTo(0.3, 0.04, 0.34, -0.12);
+      shape.quadraticCurveTo(0.16, -0.02, 0, -0.15);
+      shape.closePath();
+
+      const membrane = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(shape, {
+          depth: 0.022,
+          bevelEnabled: true,
+          bevelThickness: 0.008,
+          bevelSize: 0.008,
+          bevelSegments: 3
+        }),
+        goldMat
+      );
+      membrane.castShadow = true;
+      wingGrp.add(membrane);
+
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.026, 0.6, 10), armorMat);
+      arm.position.set(0.26, 0.22, 0.015);
+      arm.rotation.z = -0.82;
+      wingGrp.add(arm);
+
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 8), trimGoldMat);
+      claw.position.set(0.53, 0.44, 0.015);
+      claw.rotation.z = -0.6;
+      wingGrp.add(claw);
+
+      wingGrp.scale.x = side;
+      wingGrp.rotation.y = -side * 0.38;
+      return wingGrp;
+    }
+
+    function createShieldGeometry() {
+      const shape = new THREE.Shape();
+      shape.moveTo(-0.21, 0.3);
+      shape.lineTo(0.21, 0.3);
+      shape.lineTo(0.2, -0.13);
+      shape.quadraticCurveTo(0, -0.34, -0.2, -0.13);
+      shape.closePath();
+
+      return new THREE.ExtrudeGeometry(shape, {
+        depth: 0.048,
+        bevelEnabled: true,
+        bevelThickness: 0.016,
+        bevelSize: 0.016,
+        bevelSegments: 3
       });
     }
 
-    target.add(headGrp);
-    return headGrp;
-  }
+    // 1. KING CAT (Armored Lion-King Suit + Cape + Jeweled Crown + Winged Scepter)
+    if (type === "K") {
+      addBase(0.39);
+      addSuitedBody(1.14, 0.1, cloakMat, armorMat);
 
-  // Fluffy Curved Cat Tail
-  function addTail(y = 0.18, scale = 1, mat = furMat, target = group) {
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, y, -0.18 * scale),
-      new THREE.Vector3(0.08 * scale, y + 0.1 * scale, -0.34 * scale),
-      new THREE.Vector3(0.04 * scale, y + 0.28 * scale, -0.3 * scale),
-      new THREE.Vector3(-0.04 * scale, y + 0.35 * scale, -0.2 * scale)
-    ]);
-    const tail = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.038 * scale, 10, false), mat);
-    tail.castShadow = true;
-    target.add(tail);
-  }
+      const cape = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.21, 0.38, 0.56, 28, 1, false, Math.PI * 0.56, Math.PI * 0.88),
+        cloakMat
+      );
+      cape.position.y = 0.38;
+      cape.castShadow = true;
+      group.add(cape);
 
-  // Sculpted Dragon Wing (membrane + bone ribs + claw)
-  function createDragonWing(side) {
-    const wingGrp = new THREE.Group();
-    const shape = new THREE.Shape();
-    shape.moveTo(0, 0);
-    shape.quadraticCurveTo(0.22, 0.34, 0.5, 0.4);
-    shape.quadraticCurveTo(0.36, 0.18, 0.44, 0.08);
-    shape.quadraticCurveTo(0.28, 0.04, 0.32, -0.1);
-    shape.quadraticCurveTo(0.16, -0.02, 0, -0.14);
-    shape.closePath();
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.048, 14, 28), bellyMat);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.y = 0.63;
+      group.add(collar);
 
-    const membrane = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(shape, {
-        depth: 0.02,
-        bevelEnabled: true,
-        bevelThickness: 0.008,
-        bevelSize: 0.008,
-        bevelSegments: 2
-      }),
-      cloakMat
-    );
-    membrane.castShadow = true;
-    wingGrp.add(membrane);
+      addCatHead(0.78, 1.08);
+      addTail(0.18, 1.08, patchMat);
 
-    // Wing bone arm & tip claw
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.56, 8), patchMat);
-    arm.position.set(0.24, 0.2, 0.015);
-    arm.rotation.z = -0.82;
-    wingGrp.add(arm);
+      const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.13, 0.11, 24), trimGoldMat);
+      crownBase.position.y = 1.01;
+      crownBase.castShadow = true;
+      group.add(crownBase);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 10), trimGoldMat);
+        spike.position.set(Math.cos(a) * 0.122, 1.1, Math.sin(a) * 0.122);
+        group.add(spike);
+      }
 
-    const claw = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.09, 6), goldMat);
-    claw.position.set(0.49, 0.41, 0.015);
-    claw.rotation.z = -0.6;
-    wingGrp.add(claw);
-
-    wingGrp.scale.x = side;
-    wingGrp.rotation.y = -side * 0.38;
-    return wingGrp;
-  }
-
-  function createShieldGeometry() {
-    const shape = new THREE.Shape();
-    shape.moveTo(-0.2, 0.28);
-    shape.lineTo(0.2, 0.28);
-    shape.lineTo(0.19, -0.12);
-    shape.quadraticCurveTo(0, -0.32, -0.19, -0.12);
-    shape.closePath();
-
-    return new THREE.ExtrudeGeometry(shape, {
-      depth: 0.045,
-      bevelEnabled: true,
-      bevelThickness: 0.016,
-      bevelSize: 0.016,
-      bevelSegments: 2
-    });
-  }
-
-  // 1. KING CAT
-  if (type === "K") {
-    addBase(0.38);
-    addCatBody(1.12, 0.09, furMat);
-
-    // Ermine-Trimmed Royal Cape
-    const cloak = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.2, 0.35, 0.52, 18, 1, false, Math.PI * 0.58, Math.PI * 0.84),
-      cloakMat
-    );
-    cloak.position.y = 0.36;
-    cloak.castShadow = true;
-    group.add(cloak);
-
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 10, 20), bellyMat);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = 0.61;
-    group.add(collar);
-
-    addCatHead(0.76, 1.06);
-    addTail(0.18, 1.05, patchMat);
-
-    // Jeweled Golden Crown
-    const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.125, 0.1, 16), goldMat);
-    crownBase.position.y = 0.98;
-    crownBase.castShadow = true;
-    group.add(crownBase);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.09, 8), goldMat);
-      spike.position.set(Math.cos(a) * 0.118, 1.06, Math.sin(a) * 0.118);
-      group.add(spike);
+      const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.84, 14), trimGoldMat);
+      staff.position.set(0.31, 0.52, 0.14);
+      staff.castShadow = true;
+      group.add(staff);
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), goldMat);
+      orb.position.set(0.31, 0.96, 0.14);
+      group.add(orb);
     }
 
-    // Royal Scepter
-    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.78, 10), goldMat);
-    staff.position.set(0.3, 0.48, 0.14);
-    staff.castShadow = true;
-    group.add(staff);
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 14), goldMat);
-    orb.position.set(0.3, 0.89, 0.14);
-    group.add(orb);
-  }
+    // 2. DRAGON CAT (Suited Dragon-Scale Armor + Glowing Wings + Horns + Spiked Tail)
+    else if (type === "Q") {
+      addBase(0.38);
+      addSuitedBody(1.08, 0.1, furMat, armorMat);
+      addCatHead(0.75, 1.04);
 
-  // 2. DRAGON CAT (QUEEN)
-  else if (type === "Q") {
-    addBase(0.37);
-    addCatBody(1.06, 0.09, furMat);
-    addCatHead(0.73, 1.02);
+      // Glowing Chest Core Gem
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), goldMat);
+      core.position.set(0, 0.43, 0.22);
+      group.add(core);
 
-    // Dorsal Dragon Spikes down the spine
-    for (let i = 0; i < 4; i++) {
-      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.11, 6), goldMat);
-      sp.position.set(0, 0.56 - i * 0.1, -0.22 - i * 0.02);
-      sp.rotation.x = -Math.PI / 2.2;
-      group.add(sp);
+      for (let i = 0; i < 4; i++) {
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.12, 8), trimGoldMat);
+        sp.position.set(0, 0.58 - i * 0.1, -0.22 - i * 0.02);
+        sp.rotation.x = -Math.PI / 2.2;
+        group.add(sp);
+      }
+
+      [-1, 1].forEach((side) => {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.24, 14), trimGoldMat);
+        horn.position.set(side * 0.1, 0.99, -0.03);
+        horn.rotation.z = -side * 0.45;
+        horn.rotation.x = -0.25;
+        horn.castShadow = true;
+        group.add(horn);
+
+        const wing = createDragonWing(side);
+        wing.position.set(side * 0.1, 0.5, -0.14);
+        group.add(wing);
+      });
+
+      addTail(0.2, 1.15, patchMat);
+      const tailSpade = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.15, 8), trimGoldMat);
+      tailSpade.position.set(-0.04, 0.6, -0.25);
+      tailSpade.rotation.x = 0.5;
+      group.add(tailSpade);
     }
 
-    [-1, 1].forEach((side) => {
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.22, 10), goldMat);
-      horn.position.set(side * 0.1, 0.96, -0.03);
-      horn.rotation.z = -side * 0.45;
-      horn.rotation.x = -0.25;
-      horn.castShadow = true;
-      group.add(horn);
+    // 3. BULKY SHIELD DEFENDER CAT (Full Heavy Knight Plate Suit + Crested Visor Helm + Tower Shield)
+    else if (type === "R") {
+      addBase(0.39);
+      const bodyGroup = new THREE.Group();
+      bodyGroup.rotation.y = 0.45;
+      group.add(bodyGroup);
 
-      const wing = createDragonWing(side);
-      wing.position.set(side * 0.1, 0.48, -0.14);
-      group.add(wing);
-    });
+      addSuitedBody(1.14, 0.1, armorMat, armorMat, bodyGroup);
 
-    addTail(0.2, 1.15, patchMat);
-    const tailSpade = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.14, 6), goldMat);
-    tailSpade.position.set(-0.04, 0.58, -0.25);
-    tailSpade.rotation.x = 0.5;
-    group.add(tailSpade);
-  }
+      addCatHead(0.7, 0.98, bodyGroup, { whiskers: false });
+      const helm = new THREE.Mesh(
+        new THREE.SphereGeometry(0.21, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.54),
+        armorMat
+      );
+      helm.position.y = 0.72;
+      helm.castShadow = true;
+      bodyGroup.add(helm);
 
-  // 3. BULKY SHIELD DEFENDER CAT (ROOK)
-  else if (type === "R") {
-    addBase(0.38);
-    const bodyGroup = new THREE.Group();
-    bodyGroup.rotation.y = 0.45;
-    group.add(bodyGroup);
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.13, 0.3), cloakMat);
+      crest.position.set(0, 0.93, -0.02);
+      crest.castShadow = true;
+      bodyGroup.add(crest);
 
-    addCatBody(1.12, 0.09, armorMat, bodyGroup);
+      const shield = new THREE.Mesh(createShieldGeometry(), armorMat);
+      shield.position.set(0, 0.38, 0.3);
+      shield.castShadow = true;
+      bodyGroup.add(shield);
 
-    [-1, 1].forEach((side) => {
-      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), armorMat);
-      pauldron.position.set(side * 0.25, 0.5, 0);
-      pauldron.castShadow = true;
-      bodyGroup.add(pauldron);
-    });
+      const inlay = new THREE.Mesh(createShieldGeometry(), cloakMat);
+      inlay.scale.set(0.76, 0.78, 1.15);
+      inlay.position.set(0, 0.38, 0.31);
+      bodyGroup.add(inlay);
 
-    addCatHead(0.68, 0.98, bodyGroup, { whiskers: false });
-    const helm = new THREE.Mesh(
-      new THREE.SphereGeometry(0.205, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
-      armorMat
-    );
-    helm.position.y = 0.7;
-    helm.castShadow = true;
-    bodyGroup.add(helm);
+      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.36, 0.07), trimGoldMat);
+      crossV.position.set(0, 0.38, 0.32);
+      bodyGroup.add(crossV);
+      const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.048, 0.07), trimGoldMat);
+      crossH.position.set(0, 0.43, 0.32);
+      bodyGroup.add(crossH);
 
-    // Tall Tower Shield
-    const shield = new THREE.Mesh(createShieldGeometry(), armorMat);
-    shield.position.set(0, 0.37, 0.28);
-    shield.castShadow = true;
-    bodyGroup.add(shield);
-
-    const inlay = new THREE.Mesh(createShieldGeometry(), cloakMat);
-    inlay.scale.set(0.76, 0.78, 1.15);
-    inlay.position.set(0, 0.37, 0.29);
-    bodyGroup.add(inlay);
-
-    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.34, 0.07), goldMat);
-    crossV.position.set(0, 0.37, 0.3);
-    bodyGroup.add(crossV);
-    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 0.07), goldMat);
-    crossH.position.set(0, 0.42, 0.3);
-    bodyGroup.add(crossH);
-
-    // Broadsword tucked behind shoulder
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.48, 0.02), armorMat);
-    blade.position.set(-0.26, 0.62, -0.12);
-    blade.rotation.z = 0.35;
-    blade.castShadow = true;
-    bodyGroup.add(blade);
-  }
-
-  // 4. CHARGING LANCER CAT ON HORSE (BISHOP)
-  else if (type === "B") {
-    addBase(0.38);
-    const cavGroup = new THREE.Group();
-    cavGroup.rotation.y = -0.48;
-    group.add(cavGroup);
-
-    // Sculpted Charging Horse
-    const horseBody = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 14), armorMat);
-    horseBody.scale.set(0.82, 0.85, 1.48);
-    horseBody.position.set(0, 0.32, 0);
-    horseBody.castShadow = true;
-    cavGroup.add(horseBody);
-
-    // Dynamic Galloping Legs
-    [
-      [-0.09, 0.17, -0.45],
-      [0.09, 0.17, -0.35],
-      [-0.09, -0.16, 0.25],
-      [0.09, -0.16, 0.25]
-    ].forEach(([lx, lz, rotX]) => {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.026, 0.22, 10), darkMat);
-      leg.position.set(lx, 0.19, lz);
-      leg.rotation.x = rotX;
-      leg.castShadow = true;
-      cavGroup.add(leg);
-    });
-
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.115, 0.27, 12), furMat);
-    neck.position.set(0, 0.46, 0.21);
-    neck.rotation.x = 0.5;
-    neck.castShadow = true;
-    cavGroup.add(neck);
-
-    const horseHead = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), furMat);
-    horseHead.scale.set(0.72, 0.8, 1.45);
-    horseHead.position.set(0, 0.56, 0.31);
-    horseHead.rotation.x = 0.38;
-    horseHead.castShadow = true;
-    cavGroup.add(horseHead);
-
-    // Cat Knight Rider
-    const rider = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.115, 0.25, 14), cloakMat);
-    rider.position.set(0, 0.5, -0.02);
-    rider.castShadow = true;
-    cavGroup.add(rider);
-
-    const riderHead = addCatHead(0.69, 0.72, cavGroup, { whiskers: false });
-    riderHead.position.z = -0.02;
-
-    // Charging Jousting Lance + Pennant
-    const lance = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.024, 0.92, 10), goldMat);
-    lance.rotation.x = Math.PI / 2 - 0.16;
-    lance.position.set(0.17, 0.5, 0.18);
-    lance.castShadow = true;
-    cavGroup.add(lance);
-
-    const pennant = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.18, 4), cloakMat);
-    pennant.rotation.x = -Math.PI / 2;
-    pennant.position.set(0.17, 0.54, 0.47);
-    cavGroup.add(pennant);
-  }
-
-  // 5. WARHORSE (KNIGHT)
-  else if (type === "N") {
-    addBase(0.36);
-    const horseGroup = new THREE.Group();
-    horseGroup.rotation.y = 0.52;
-    group.add(horseGroup);
-
-    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 14), furMat);
-    chest.scale.set(0.85, 1.15, 0.98);
-    chest.position.set(0, 0.31, -0.02);
-    chest.castShadow = true;
-    horseGroup.add(chest);
-
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.165, 0.38, 16), furMat);
-    neck.position.set(0, 0.54, 0.02);
-    neck.rotation.x = 0.34;
-    neck.castShadow = true;
-    horseGroup.add(neck);
-
-    // Layered Curved Mane
-    for (let i = 0; i < 4; i++) {
-      const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), cloakMat);
-      tuft.scale.set(0.7, 1.2, 1.2);
-      tuft.position.set(0, 0.68 - i * 0.09, -0.07 - i * 0.025);
-      tuft.castShadow = true;
-      horseGroup.add(tuft);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.52, 0.025), armorMat);
+      blade.position.set(-0.27, 0.65, -0.12);
+      blade.rotation.z = 0.35;
+      blade.castShadow = true;
+      bodyGroup.add(blade);
     }
 
-    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), furMat);
-    snout.scale.set(0.75, 0.8, 1.5);
-    snout.position.set(0, 0.71, 0.16);
-    snout.rotation.x = 0.38;
-    snout.castShadow = true;
-    horseGroup.add(snout);
+    // 4. LANCER CAT ON BARDED WARHORSE (Bishop)
+    else if (type === "B") {
+      addBase(0.39);
+      const cavGroup = new THREE.Group();
+      cavGroup.rotation.y = -0.48;
+      group.add(cavGroup);
 
-    [-1, 1].forEach((side) => {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 8), furMat);
-      ear.position.set(side * 0.06, 0.83, 0.04);
-      ear.rotation.z = -side * 0.2;
-      horseGroup.add(ear);
+      const horseBody = new THREE.Mesh(new THREE.SphereGeometry(0.185, 24, 18), armorMat);
+      horseBody.scale.set(0.84, 0.86, 1.5);
+      horseBody.position.set(0, 0.33, 0);
+      horseBody.castShadow = true;
+      cavGroup.add(horseBody);
 
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 10), eyeMat);
-      eye.position.set(side * 0.088, 0.74, 0.15);
-      horseGroup.add(eye);
-    });
+      const barding = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.17, 0.44), cloakMat);
+      barding.position.set(0, 0.32, 0);
+      cavGroup.add(barding);
 
-    const bridle = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.015, 8, 18), goldMat);
-    bridle.position.set(0, 0.67, 0.23);
-    bridle.rotation.x = 0.38;
-    horseGroup.add(bridle);
+      [
+        [-0.09, 0.17, -0.45],
+        [0.09, 0.17, -0.35],
+        [-0.09, -0.16, 0.25],
+        [0.09, -0.16, 0.25]
+      ].forEach(([lx, lz, rotX]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.028, 0.22, 12), darkMat);
+        leg.position.set(lx, 0.2, lz);
+        leg.rotation.x = rotX;
+        leg.castShadow = true;
+        cavGroup.add(leg);
+      });
 
-    // Cute Cat Rider perched on the Warhorse
-    const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.2), cloakMat);
-    saddle.position.set(0, 0.44, -0.08);
-    horseGroup.add(saddle);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.115, 0.28, 18), furMat);
+      neck.position.set(0, 0.48, 0.21);
+      neck.rotation.x = 0.5;
+      neck.castShadow = true;
+      cavGroup.add(neck);
 
-    const riderBody = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.1, 0.2, 12), cloakMat);
-    riderBody.position.set(0, 0.56, -0.1);
-    riderBody.castShadow = true;
-    horseGroup.add(riderBody);
+      const horseHead = new THREE.Mesh(new THREE.SphereGeometry(0.088, 18, 14), armorMat);
+      horseHead.scale.set(0.72, 0.8, 1.48);
+      horseHead.position.set(0, 0.58, 0.32);
+      horseHead.rotation.x = 0.38;
+      horseHead.castShadow = true;
+      cavGroup.add(horseHead);
 
-    const riderHead = addCatHead(0.74, 0.64, horseGroup, { whiskers: false });
-    riderHead.position.z = -0.1;
+      const rider = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.125, 0.26, 18), armorMat);
+      rider.position.set(0, 0.52, -0.02);
+      rider.castShadow = true;
+      cavGroup.add(rider);
 
-    // Tiny Scout Feather on Rider
-    const feather = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.12, 6), goldMat);
-    feather.position.set(0.05, 0.87, -0.1);
-    feather.rotation.z = -0.35;
-    horseGroup.add(feather);
-  }
+      const riderHead = addCatHead(0.71, 0.74, cavGroup, { whiskers: false });
+      riderHead.position.z = -0.02;
 
-  // 6. SMALL SOLDIER CAT (PAWN)
-  else {
-    addBase(0.3);
-    addCatBody(0.78, 0.09, cloakMat);
-    addCatHead(0.54, 0.84);
-    addTail(0.16, 0.8, furMat);
+      const lance = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.028, 0.98, 12), trimGoldMat);
+      lance.rotation.x = Math.PI / 2 - 0.16;
+      lance.position.set(0.17, 0.52, 0.18);
+      lance.castShadow = true;
+      cavGroup.add(lance);
 
-    // Kettle Steel Helm
-    const helm = new THREE.Mesh(
-      new THREE.SphereGeometry(0.168, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
-      armorMat
-    );
-    helm.position.y = 0.56;
-    helm.castShadow = true;
-    group.add(helm);
+      const lanceTip = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 8), goldMat);
+      lanceTip.rotation.x = Math.PI / 2 - 0.16;
+      lanceTip.position.set(0.17, 0.6, 0.66);
+      cavGroup.add(lanceTip);
 
-    const helmBrim = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.014, 8, 20), armorMat);
-    helmBrim.rotation.x = Math.PI / 2;
-    helmBrim.position.y = 0.56;
-    group.add(helmBrim);
+      const pennant = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.2, 4), cloakMat);
+      pennant.rotation.x = -Math.PI / 2;
+      pennant.position.set(0.17, 0.56, 0.48);
+      cavGroup.add(pennant);
+    }
 
-    // Small Round Buckler Shield
-    const buckler = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.04, 18), woodMat);
-    buckler.rotation.x = Math.PI / 2;
-    buckler.position.set(-0.2, 0.3, 0.11);
-    buckler.rotation.z = 0.3;
-    buckler.castShadow = true;
-    group.add(buckler);
+    // 5. REARING WARHORSE WITH SUITED CAT OUTRIDER (Knight)
+    else if (type === "N") {
+      addBase(0.37);
+      const horseGroup = new THREE.Group();
+      horseGroup.rotation.y = 0.52;
+      horseGroup.rotation.x = -0.14; // Heroic slight rearing tilt!
+      group.add(horseGroup);
 
-    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), armorMat);
-    boss.position.set(-0.2, 0.3, 0.135);
-    group.add(boss);
+      const chest = new THREE.Mesh(new THREE.SphereGeometry(0.215, 24, 18), furMat);
+      chest.scale.set(0.86, 1.16, 0.98);
+      chest.position.set(0, 0.34, -0.02);
+      chest.castShadow = true;
+      horseGroup.add(chest);
 
-    // Upright Spear
-    const spear = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.64, 10), woodMat);
-    spear.position.set(0.22, 0.4, 0.06);
-    spear.castShadow = true;
-    group.add(spear);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.165, 0.38, 22), furMat);
+      neck.position.set(0, 0.57, 0.02);
+      neck.rotation.x = 0.34;
+      neck.castShadow = true;
+      horseGroup.add(neck);
 
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.12, 8), armorMat);
-    tip.position.set(0.22, 0.77, 0.06);
-    group.add(tip);
-  }
+      for (let i = 0; i < 4; i++) {
+        const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 12), cloakMat);
+        tuft.scale.set(0.7, 1.2, 1.2);
+        tuft.position.set(0, 0.71 - i * 0.09, -0.07 - i * 0.025);
+        tuft.castShadow = true;
+        horseGroup.add(tuft);
+      }
 
-  return group;
-};
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.118, 20, 16), armorMat);
+      snout.scale.set(0.76, 0.82, 1.5);
+      snout.position.set(0, 0.74, 0.16);
+      snout.rotation.x = 0.38;
+      snout.castShadow = true;
+      horseGroup.add(snout);
+
+      [-1, 1].forEach((side) => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 12), furMat);
+        ear.position.set(side * 0.06, 0.86, 0.04);
+        ear.rotation.z = -side * 0.2;
+        horseGroup.add(ear);
+
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 12), eyeMat);
+        eye.position.set(side * 0.09, 0.77, 0.15);
+        horseGroup.add(eye);
+      });
+
+      const bridle = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.017, 10, 22), trimGoldMat);
+      bridle.position.set(0, 0.7, 0.23);
+      bridle.rotation.x = 0.38;
+      horseGroup.add(bridle);
+
+      const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.2), leatherMat);
+      saddle.position.set(0, 0.47, -0.08);
+      horseGroup.add(saddle);
+
+      const riderBody = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.105, 0.21, 18), cloakMat);
+      riderBody.position.set(0, 0.59, -0.1);
+      riderBody.castShadow = true;
+      horseGroup.add(riderBody);
+
+      const riderHead = addCatHead(0.77, 0.65, horseGroup, { whiskers: false });
+      riderHead.position.z = -0.1;
+
+      const feather = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.13, 8), trimGoldMat);
+      feather.position.set(0.05, 0.9, -0.1);
+      feather.rotation.z = -0.35;
+      horseGroup.add(feather);
+    }
+
+    // 6. SUITED SOLDIER CAT (Pawn)
+    else {
+      addBase(0.32);
+      addSuitedBody(0.82, 0.1, cloakMat, armorMat);
+      addCatHead(0.56, 0.85);
+      addTail(0.16, 0.82, furMat);
+
+      const helm = new THREE.Mesh(
+        new THREE.SphereGeometry(0.172, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        armorMat
+      );
+      helm.position.y = 0.58;
+      helm.castShadow = true;
+      group.add(helm);
+
+      const helmBrim = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.016, 10, 28), trimGoldMat);
+      helmBrim.rotation.x = Math.PI / 2;
+      helmBrim.position.y = 0.58;
+      group.add(helmBrim);
+
+      const buckler = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.042, 24), leatherMat);
+      buckler.rotation.x = Math.PI / 2;
+      buckler.position.set(-0.2, 0.32, 0.11);
+      buckler.rotation.z = 0.3;
+      buckler.castShadow = true;
+      group.add(buckler);
+
+      const boss = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 12), trimGoldMat);
+      boss.position.set(-0.2, 0.32, 0.135);
+      group.add(boss);
+
+      const spear = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.68, 12), leatherMat);
+      spear.position.set(0.22, 0.42, 0.06);
+      spear.castShadow = true;
+      group.add(spear);
+
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.14, 10), armorMat);
+      tip.position.set(0.22, 0.8, 0.06);
+      group.add(tip);
+    }
+
+    return group;
+  };
+})();

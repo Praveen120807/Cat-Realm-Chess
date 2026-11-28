@@ -3,11 +3,11 @@
 
   const ARENA_THEMES = {
     plaza: {
-      sky: 0x2a2f3d,
-      plaza: 0x6e6358,
-      lightSq: 0xd8d0c2,
-      darkSq: 0x4b4a52,
-      trim: 0x2c2b30
+      sky: 0x1e222e,
+      plaza: 0x524940,
+      lightSq: 0xd8cfc0,
+      darkSq: 0x454652,
+      trim: 0x181920
     },
     ember: {
       sky: 0x1a1215,
@@ -135,7 +135,7 @@
   // --- Three.js Scene Setup ---
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(ARENA_THEMES.plaza.sky);
-  scene.fog = new THREE.Fog(ARENA_THEMES.plaza.sky, 16, 36);
+  scene.fog = new THREE.Fog(ARENA_THEMES.plaza.sky, 24, 50);
 
   const camera = new THREE.PerspectiveCamera(
     42,
@@ -143,17 +143,44 @@
     0.1,
     100
   );
-  camera.position.set(0, 7.6, 8.2);
+  camera.position.set(0, 7.8, 8.6);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
   renderer.setSize(viewportEl.clientWidth, viewportEl.clientHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.94;
+  renderer.toneMappingExposure = 0.78;
   viewportEl.appendChild(renderer.domElement);
+
+  // Subtle Dark-Studio Environment Map (adds metallic specular without bleaching colors)
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x141720);
+    const envTop = new THREE.Mesh(
+      new THREE.SphereGeometry(10, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0x6c7a96, side: THREE.BackSide })
+    );
+    envTop.scale.set(1, 0.4, 1);
+    envTop.position.y = 7;
+    envScene.add(envTop);
+    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    pmrem.dispose();
+  } catch (_) {}
+
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => {
+      const w = viewportEl.clientWidth;
+      const h = Math.max(1, viewportEl.clientHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(window.devicePixelRatio || 1);
+      renderer.setSize(w, h);
+    }).observe(viewportEl);
+  }
 
   const controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -169,11 +196,11 @@
     RIGHT: THREE.MOUSE.ROTATE
   };
 
-  // Lighting: Golden-Hour Mediterranean Sunlight with Crisp Long Shadows
-  const hemiLight = new THREE.HemisphereLight(0xffe8c7, 0x3b3842, 0.44);
+  // Lighting: Rich Contrast Battleground Lighting
+  const hemiLight = new THREE.HemisphereLight(0xdbe6ff, 0x26242b, 0.28);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xffe4b8, 1.25);
+  const sunLight = new THREE.DirectionalLight(0xffe6c2, 1.05);
   sunLight.position.set(9.5, 8.5, 6.5);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.width = 2048;
@@ -307,27 +334,61 @@
     return clockTex;
   }
 
-  function createTileGrainTexture() {
+  function createMarbleTileTexture(isLight) {
     const canvas = document.createElement("canvas");
-    canvas.width = 128;
-    canvas.height = 128;
+    canvas.width = 256;
+    canvas.height = 256;
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, 128, 128);
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.045)";
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 16; i++) {
-      const y = i * 8 + 2;
+
+    // Rich stone base gradient
+    const g = ctx.createRadialGradient(128, 128, 20, 128, 128, 180);
+    if (isLight) {
+      g.addColorStop(0, "#fffdf8");
+      g.addColorStop(1, "#e2d6c3");
+    } else {
+      g.addColorStop(0, "#686978");
+      g.addColorStop(1, "#454652");
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Organic marble / mineral veins
+    ctx.strokeStyle = isLight ? "rgba(155, 138, 118, 0.22)" : "rgba(170, 185, 215, 0.14)";
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 6; i++) {
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.bezierCurveTo(40, y + 3, 88, y - 3, 128, y);
+      const sy = (i * 44 + 15) % 256;
+      ctx.moveTo(0, sy);
+      ctx.bezierCurveTo(85, sy + 28, 165, sy - 24, 256, (sy + 35) % 256);
       ctx.stroke();
     }
-    // Subtle inner bevel frame
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+
+    // Carved inner border & highlight bevel
+    ctx.strokeStyle = isLight ? "rgba(140, 120, 96, 0.35)" : "rgba(255, 255, 255, 0.14)";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(10, 10, 236, 236);
+
+    ctx.strokeStyle = isLight ? "rgba(255, 255, 255, 0.5)" : "rgba(0, 0, 0, 0.35)";
     ctx.lineWidth = 3;
-    ctx.strokeRect(2, 2, 124, 124);
+    ctx.strokeRect(2, 2, 252, 252);
+
     const tex = new THREE.CanvasTexture(canvas);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createCoordLabelTexture(text) {
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, 64, 64);
+    ctx.fillStyle = "#e0b354";
+    ctx.font = "bold 34px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 32, 34);
+    const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
@@ -344,16 +405,91 @@
   plazaGround.receiveShadow = true;
   scene.add(plazaGround);
 
-  // Board Frame
+  // Ornate Stepped Battle-Arena Board Frame with Faction Energy Trims & Coords
   const trimMat = new THREE.MeshStandardMaterial({
     color: ARENA_THEMES.plaza.trim,
-    roughness: 0.65
+    roughness: 0.62
   });
-  const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.24, 8.6), trimMat);
-  boardFrame.position.y = -0.12;
+  const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(9.3, 0.28, 9.3), trimMat);
+  boardFrame.position.y = -0.14;
   boardFrame.receiveShadow = true;
   boardFrame.castShadow = true;
   scene.add(boardFrame);
+
+  const innerTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(8.26, 0.12, 8.26),
+    new THREE.MeshStandardMaterial({ color: 0x5c4624, roughness: 0.42, metalness: 0.45 })
+  );
+  innerTrim.position.y = -0.045;
+  innerTrim.receiveShadow = true;
+  scene.add(innerTrim);
+
+  // Glowing Cyan & Crimson Faction Rank Strips
+  const whiteRankStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(8.16, 0.04, 0.06),
+    new THREE.MeshBasicMaterial({ color: 0x00d8ff })
+  );
+  whiteRankStrip.position.set(0, 0.025, 4.1);
+  scene.add(whiteRankStrip);
+
+  const blackRankStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(8.16, 0.04, 0.06),
+    new THREE.MeshBasicMaterial({ color: 0xff244c })
+  );
+  blackRankStrip.position.set(0, 0.025, -4.1);
+  scene.add(blackRankStrip);
+
+  // Carved Gold Algebraic Coordinate Plaques along Board Border
+  const FILES_LABEL = ["A", "B", "C", "D", "E", "F", "G", "H"];
+  for (let i = 0; i < 8; i++) {
+    const fPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.45, 0.45),
+      new THREE.MeshBasicMaterial({ map: createCoordLabelTexture(FILES_LABEL[i]), transparent: true })
+    );
+    fPlane.rotation.x = -Math.PI / 2;
+    fPlane.position.set(i - 3.5, 0.01, 4.38);
+    scene.add(fPlane);
+
+    const rPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.45, 0.45),
+      new THREE.MeshBasicMaterial({ map: createCoordLabelTexture(String(8 - i)), transparent: true })
+    );
+    rPlane.rotation.x = -Math.PI / 2;
+    rPlane.position.set(-4.38, 0.01, i - 3.5);
+    scene.add(rPlane);
+  }
+
+  // 4 Corner Bastion Pillars with Floating Rotating Crystals
+  const bastionCrystals = [];
+  [
+    [-4.4, 4.4, 0x00d8ff],
+    [4.4, 4.4, 0x00d8ff],
+    [-4.4, -4.4, 0xff244c],
+    [4.4, -4.4, 0xff244c]
+  ].forEach(([cx, cz, crystalCol]) => {
+    const pillar = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.44, 0.48), trimMat);
+    base.position.y = 0.06;
+    base.castShadow = true;
+    pillar.add(base);
+
+    const crystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.17, 0),
+      new THREE.MeshStandardMaterial({
+        color: crystalCol,
+        emissive: crystalCol,
+        emissiveIntensity: 0.75,
+        roughness: 0.18
+      })
+    );
+    crystal.position.y = 0.46;
+    crystal.scale.set(0.85, 1.38, 0.85);
+    pillar.add(crystal);
+    bastionCrystals.push(crystal);
+
+    pillar.position.set(cx, 0, cz);
+    scene.add(pillar);
+  });
 
   const brazierFlames = [];
   // Battleground Diorama Props (War Camps, Barricades, Braziers, Ruined Castles, Boulders & Spears)
@@ -585,18 +721,19 @@
   }
   buildBattlegroundProps();
 
-  // 8x8 Squares with subtle carved grain texture
-  const tileGrainTex = createTileGrainTexture();
+  // 8x8 Squares with polished carved marble & slate textures
   const squareMeshes = [];
   const lightSqMat = new THREE.MeshStandardMaterial({
-    color: ARENA_THEMES.plaza.lightSq,
-    map: tileGrainTex,
-    roughness: 0.6
+    color: 0xffffff,
+    map: createMarbleTileTexture(true),
+    roughness: 0.28,
+    metalness: 0.08
   });
   const darkSqMat = new THREE.MeshStandardMaterial({
-    color: ARENA_THEMES.plaza.darkSq,
-    map: tileGrainTex,
-    roughness: 0.66
+    color: 0xffffff,
+    map: createMarbleTileTexture(false),
+    roughness: 0.32,
+    metalness: 0.1
   });
 
   const squaresGroup = new THREE.Group();
@@ -605,7 +742,7 @@
     for (let col = 0; col < 8; col++) {
       const isLight = (row + col) % 2 === 0;
       const sq = new THREE.Mesh(
-        new THREE.BoxGeometry(1, 0.08, 1),
+        new THREE.BoxGeometry(0.96, 0.08, 0.96),
         isLight ? lightSqMat : darkSqMat
       );
       sq.position.set(col - 3.5, -0.02, row - 3.5);
@@ -994,7 +1131,10 @@
   }
 
   // --- Full Chess Rules Execution ---
-  function executeMove(move, promoPiece = "Q") {
+  function executeMove(move, promoPiece = "Q", isRemote = false) {
+    if (!isRemote && window.CatMultiplayer && window.CatMultiplayer.isOnline()) {
+      window.CatMultiplayer.sendMove(move.from, move.to, promoPiece);
+    }
     const stateBefore = Engine.cloneState(state.game);
     const nextGame = Engine.applyMoveRaw(state.game, move, promoPiece);
     const statusAfter = Engine.getGameStatus(nextGame);
@@ -1145,6 +1285,9 @@
 
   function handleSquareClick(row, col) {
     if (state.gameStatus.over || state.pendingPromo || cinematic) return;
+    if (window.CatMultiplayer && window.CatMultiplayer.isOnline() && window.CatMultiplayer.getRole() !== state.game.turn) {
+      return;
+    }
 
     const clickedPiece = state.game.board[row][col];
 
@@ -1500,9 +1643,9 @@
       startAngle,
       delta,
       startY: camera.position.y,
-      endY: 7.6,
-      startR: Math.max(6, Math.hypot(camera.position.x, camera.position.z)),
-      endR: 8.2,
+      endY: 7.8,
+      startR: Math.max(5.5, Math.hypot(camera.position.x, camera.position.z)),
+      endR: 8.6,
       t: 0
     };
     renderUI();
@@ -1510,7 +1653,7 @@
 
   resetCamBtn.addEventListener("click", () => {
     if (cinematic) return;
-    glideCameraTo(0, 7.6, state.flipped ? -8.2 : 8.2);
+    glideCameraTo(0, 7.8, state.flipped ? -8.6 : 8.6);
   });
 
   soundBtn.addEventListener("click", () => {
@@ -1518,9 +1661,12 @@
     soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
   });
 
-  undoBtn.addEventListener("click", () => {
+  function undoMove(isRemote = false) {
     const prev = state.history.pop();
     if (!prev) return;
+    if (!isRemote && window.CatMultiplayer && window.CatMultiplayer.isOnline()) {
+      window.CatMultiplayer.sendUndo();
+    }
     state.game = prev.game;
     state.lastMove = prev.lastMove;
     state.capturedByWhite = prev.capturedByWhite;
@@ -1534,10 +1680,112 @@
     rebuild3DPieces();
     updateHighlights();
     renderUI();
+  }
+
+  undoBtn.addEventListener("click", () => undoMove(false));
+
+  resetBtn.addEventListener("click", () => {
+    if (window.CatMultiplayer && window.CatMultiplayer.isOnline()) {
+      window.CatMultiplayer.sendReset();
+    }
+    resetGame();
+  });
+  bannerNewBtn.addEventListener("click", () => {
+    if (window.CatMultiplayer && window.CatMultiplayer.isOnline()) {
+      window.CatMultiplayer.sendReset();
+    }
+    resetGame();
   });
 
-  resetBtn.addEventListener("click", resetGame);
-  bannerNewBtn.addEventListener("click", resetGame);
+  // --- Online Multiplayer Modal Controls ---
+  const MP = window.CatMultiplayer;
+  const onlineBtn = document.getElementById("online-btn");
+  const mpModal = document.getElementById("mp-modal");
+  const mpCloseBtn = document.getElementById("mp-close-btn");
+  const mpStatus = document.getElementById("mp-status");
+  const mpHostBtn = document.getElementById("mp-host-btn");
+  const mpRoomBox = document.getElementById("mp-room-box");
+  const mpRoomCode = document.getElementById("mp-room-code");
+  const mpCopyBtn = document.getElementById("mp-copy-btn");
+  const mpJoinInput = document.getElementById("mp-join-input");
+  const mpJoinBtn = document.getElementById("mp-join-btn");
+  const mpLeaveBtn = document.getElementById("mp-leave-btn");
+
+  function setMpUiState(status, role, code) {
+    if (status === "waiting") {
+      mpStatus.textContent = `Room ${code} created! Waiting for opponent (Black)...`;
+      mpRoomCode.textContent = code;
+      mpRoomBox.classList.remove("hidden");
+      mpLeaveBtn.classList.remove("hidden");
+      onlineBtn.textContent = "🌐 Waiting...";
+      onlineBtn.classList.remove("connected");
+    } else if (status === "connecting") {
+      mpStatus.textContent = `Connecting to room ${code}...`;
+    } else if (status === "connected") {
+      const sideText = role === "w" ? "Royal Cats (White)" : "Alley Cats (Black)";
+      mpStatus.textContent = `Connected! You are playing as ${sideText}.`;
+      mpLeaveBtn.classList.remove("hidden");
+      onlineBtn.textContent = role === "w" ? "🌐 White" : "🌐 Black";
+      onlineBtn.classList.add("connected");
+      mpModal.classList.add("hidden");
+      resetGame();
+      if (role === "b" && !state.flipped) {
+        flipBtn.click();
+      } else if (role === "w" && state.flipped) {
+        flipBtn.click();
+      }
+    } else if (status === "disconnected") {
+      mpStatus.textContent = "Opponent disconnected. Switched to Local 2-Player.";
+      mpRoomBox.classList.add("hidden");
+      mpLeaveBtn.classList.add("hidden");
+      onlineBtn.textContent = "🌐 Online";
+      onlineBtn.classList.remove("connected");
+    } else if (status === "error" || status === "unavailable") {
+      mpStatus.textContent = status === "unavailable"
+        ? "PeerJS unavailable. Check internet connection."
+        : "Connection error. Check the room code and try again.";
+      onlineBtn.textContent = "🌐 Online";
+      onlineBtn.classList.remove("connected");
+    }
+  }
+
+  const mpHandlers = {
+    onStatus: setMpUiState,
+    onMove: (from, to, promo) => {
+      const legal = Engine.getLegalMovesForSquare(state.game, from.row, from.col);
+      const matched = legal.find((m) => m.to.row === to.row && m.to.col === to.col);
+      if (matched) executeMove(matched, promo, true);
+    },
+    onReset: () => resetGame(),
+    onUndo: () => undoMove(true)
+  };
+
+  onlineBtn.addEventListener("click", () => mpModal.classList.remove("hidden"));
+  mpCloseBtn.addEventListener("click", () => mpModal.classList.add("hidden"));
+  mpModal.addEventListener("click", (e) => {
+    if (e.target === mpModal) mpModal.classList.add("hidden");
+  });
+
+  mpHostBtn.addEventListener("click", () => MP && MP.hostRoom(mpHandlers));
+  mpJoinBtn.addEventListener("click", () => {
+    const code = mpJoinInput.value.trim();
+    if (code && MP) MP.joinRoom(code, mpHandlers);
+  });
+  mpCopyBtn.addEventListener("click", () => {
+    if (navigator.clipboard && mpRoomCode.textContent) {
+      navigator.clipboard.writeText(mpRoomCode.textContent);
+      mpCopyBtn.textContent = "Copied!";
+      setTimeout(() => { mpCopyBtn.textContent = "Copy"; }, 1200);
+    }
+  });
+  mpLeaveBtn.addEventListener("click", () => {
+    if (MP) MP.disconnect();
+    mpStatus.textContent = "Mode: Local 2-Player (Pass & Play)";
+    mpRoomBox.classList.add("hidden");
+    mpLeaveBtn.classList.add("hidden");
+    onlineBtn.textContent = "🌐 Online";
+    onlineBtn.classList.remove("connected");
+  });
 
   themeSelect.addEventListener("change", (e) => {
     const themeKey = e.target.value;
@@ -1781,7 +2029,7 @@
       camera.position.set(Math.sin(angle) * r, y, Math.cos(angle) * r);
       controls.target.lerp(new THREE.Vector3(0, 0, 0), 0.2);
       if (t >= 1) {
-        camera.position.set(0, 7.6, state.flipped ? -8.2 : 8.2);
+        camera.position.set(0, 7.8, state.flipped ? -8.6 : 8.6);
         controls.target.set(0, 0, 0);
         cameraOrbitAnim = null;
       }
@@ -1819,6 +2067,10 @@
       e.mesh.position.y += e.vy;
       e.mesh.position.x += Math.sin(elapsed * 0.8 + e.phase) * 0.004;
       if (e.mesh.position.y > 3.2) e.mesh.position.y = 0.1;
+    });
+    bastionCrystals.forEach((c, idx) => {
+      c.rotation.y += 0.025;
+      c.position.y = 0.46 + Math.sin(elapsed * 1.8 + idx) * 0.04;
     });
 
     // Realistic & Animatic Piece Movement Transitions
