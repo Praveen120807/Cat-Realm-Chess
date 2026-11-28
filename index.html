@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cat Realms Chess</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body data-theme="plaza">
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+
+        <span class="brand-name">Cat Realm Chess</span>
+      </div>
+      <div class="topbar-controls">
+        <span class="turn-pill" id="turn-pill">Royal Cats' Turn</span>
+        <span class="camera-hint">Right-drag to orbit · Scroll to zoom</span>
+        <button type="button" class="icon-btn" id="reset-cam-btn" title="Reset camera angle"
+          aria-label="Reset camera">⌖</button>
+        <button type="button" class="icon-btn" id="sound-btn" title="Toggle sound effects"
+          aria-label="Toggle sound">🔊</button>
+        <label class="theme-picker" for="theme-select">
+          <span>Arena</span>
+          <select id="theme-select" aria-label="Arena theme">
+            <option value="plaza">Battleground</option>
+            <option value="ember">Obsidian Ember</option>
+            <option value="parchment">Moss &amp; Garden</option>
+          </select>
+        </label>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="board-column" aria-label="3D Chessboard area">
+        <!-- Top Player Bar -->
+        <div class="player-bar" id="top-player-bar">
+          <div class="player-identity">
+            <div class="player-avatar black-avatar" aria-hidden="true">⚫</div>
+            <div class="player-meta">
+              <div class="player-name-row">
+                <span class="player-name" id="top-player-name">Alley Cats (Black)</span>
+                <span class="turn-dot" id="top-turn-dot" title="Active turn"></span>
+                <span class="material-badge hidden" id="top-material"></span>
+              </div>
+              <div class="captured-row" id="top-captured" aria-label="Captured pieces"></div>
+            </div>
+          </div>
+          <div class="clock-pill" id="top-clock">10:00</div>
+        </div>
+
+        <!-- 3D Board Viewport -->
+        <div class="board-frame">
+          <div class="board-viewport" id="board-viewport" aria-label="3D Cat Chessboard">
+            <div class="cinematic-vignette" aria-hidden="true"></div>
+            <div class="impact-flash" id="impact-flash" aria-hidden="true"></div>
+            <div class="cinematic-bar top" aria-hidden="true"></div>
+            <div class="cinematic-bar bottom" aria-hidden="true"></div>
+            <div class="finisher-callout hidden" id="finisher-callout" aria-live="polite"></div>
+            <div class="game-banner hidden" id="game-banner" role="status" aria-live="polite">
+              <div class="banner-title" id="banner-title">Checkmate!</div>
+              <div class="banner-subtitle" id="banner-subtitle">Royal Cats win the battle</div>
+              <button type="button" class="btn btn-primary" id="banner-new-btn">Play Again</button>
+            </div>
+            <div class="promo-modal hidden" id="promo-modal" role="dialog" aria-label="Choose promotion unit">
+              <div class="promo-title">Promote Soldier Cat</div>
+              <div class="promo-choices" id="promo-choices"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Player Bar -->
+        <div class="player-bar" id="bottom-player-bar">
+          <div class="player-identity">
+            <div class="player-avatar white-avatar" aria-hidden="true">⚪</div>
+            <div class="player-meta">
+              <div class="player-name-row">
+                <span class="player-name" id="bottom-player-name">Royal Cats (White)</span>
+                <span class="turn-dot active" id="bottom-turn-dot" title="Active turn"></span>
+                <span class="material-badge hidden" id="bottom-material"></span>
+              </div>
+              <div class="captured-row" id="bottom-captured" aria-label="Captured pieces"></div>
+            </div>
+          </div>
+          <div class="clock-pill active" id="bottom-clock">10:00</div>
+        </div>
+      </section>
+
+      <aside class="side-panel" aria-label="Game controls and move history">
+        <div class="moves-card">
+          <div class="card-header">
+            <h2>Moves</h2>
+            <span class="move-count" id="move-count">0</span>
+          </div>
+          <div class="moves-list" id="moves-list">
+            <div class="moves-empty">No moves yet. Click a cat to begin.</div>
+          </div>
+        </div>
+
+        <div class="actions-bar">
+          <button type="button" class="btn btn-secondary" id="flip-btn" title="Flip camera">
+            <span class="btn-icon" aria-hidden="true">⇅</span>
+            <span>Flip</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="undo-btn" title="Undo last move" disabled>
+            <span class="btn-icon" aria-hidden="true">↶</span>
+            <span>Undo</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="reset-btn" title="Reset board">
+            <span class="btn-icon" aria-hidden="true">↻</span>
+            <span>New Game</span>
+          </button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="pieces.js"></script>
+  <script src="pieces3d.js"></script>
+  <script src="chess-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>
